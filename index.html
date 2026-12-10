@@ -1398,24 +1398,27 @@ ${xrefStart}
 
         rows.forEach((r, idx) => {
           const rowNum = idx + 2;
+          const hasImg = Boolean(r.imgBytes && r.imgBytes.length);
           const vals = [r.no, r.trade, '', r.status, r.location, r.createdAt, r.desc, r.due];
-          const rowHt = r.imgBytes ? 148 : 24;
+          const rowHt = hasImg ? 162 : 24;
           rowsXml += `<row r="${rowNum}" ht="${rowHt}" customHeight="1">${vals.map((v, ci) =>
             `<c r="${colLetters[ci]}${rowNum}" t="inlineStr" s="2"><is><t>${xmlEsc(v)}</t></is></c>`).join('')}</row>`;
 
-          if (r.imgBytes && r.imgBytes.length) {
+          if (hasImg) {
             const imgIdx = mediaFiles.length + 1;
             mediaFiles.push({ name: `xl/media/image${imgIdx}.png`, bytes: r.imgBytes });
             drawingRels.push(`<Relationship Id="rId${imgIdx}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${imgIdx}.png"/>`);
             const iw = Math.max(1, r.imgW || 1080);
             const ih = Math.max(1, r.imgH || 920);
-            const scale = Math.min(225 / iw, 188 / ih);
+            // Universal Excel (2013/2016/2019/2021/365/WPS) twoCellAnchor:
+            // Strictly inside Col C (width 42) & Row (162pt), exact original aspect ratio, moves & sizes with cell
+            const scale = Math.min(220 / iw, 174 / ih);
             const cx = Math.round(iw * scale * 9525);
             const cy = Math.round(ih * scale * 9525);
-            const colOff = Math.max(28575, Math.round((2847975 - cx) / 2));
-            const rowOff = Math.max(19050, Math.round((1879600 - cy) / 2));
+            const colOff = Math.max(95250, Math.round((2847975 - cx) / 2));
+            const rowOff = Math.max(127000, Math.round((2057400 - cy) / 2));
             const row0 = idx + 1;
-            anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:colOff>${colOff}</xdr:colOff><xdr:row>${row0}</xdr:row><xdr:rowOff>${rowOff}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${imgIdx + 1}" name="Photo ${imgIdx}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${imgIdx}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
+            anchors.push(`<xdr:twoCellAnchor editAs="twoCell"><xdr:from><xdr:col>2</xdr:col><xdr:colOff>${colOff}</xdr:colOff><xdr:row>${row0}</xdr:row><xdr:rowOff>${rowOff}</xdr:rowOff></xdr:from><xdr:to><xdr:col>2</xdr:col><xdr:colOff>${colOff + cx}</xdr:colOff><xdr:row>${row0}</xdr:row><xdr:rowOff>${rowOff + cy}</xdr:rowOff></xdr:to><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${imgIdx + 1}" name="Photo ${imgIdx}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${imgIdx}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>`);
           }
         });
 
@@ -1964,11 +1967,10 @@ ${xrefStart}
           return;
         }
         if (activeTab !== 'home') {
+          navHistory.length = 0;
           goBackPage(true);
-          if (activeTab === 'home') {
-            guardArmedByGesture = false;
-            try { history.pushState({ siteAppGuard: 'lock', siteAppTab: 'home' }, ''); } catch (_) {}
-          }
+          guardArmedByGesture = false;
+          try { history.pushState({ siteAppGuard: 'lock', siteAppTab: 'home' }, ''); } catch (_) {}
           return;
         }
         // Already on Home: re-arm guard on next gesture + push immediate sentinel
@@ -6003,20 +6005,26 @@ ${xrefStart}
         }
 
         function getNeighbor(dir) {
-          // dir: -1 = swipe right (back / previous sub-tab), +1 = swipe left (next sub-tab within group)
+          // dir: -1 = swipe right, +1 = swipe left
           if (activeTab === 'home') return null;
-          const isLeftEdge = sx <= 34;
-          if (dir === -1) {
-            const flow = getGroupFlow();
-            const idx = flow.findIndex(x => x.id === activeTab);
-            if (!isLeftEdge && idx > 0) return flow[idx - 1];
-            const prevTab = navHistory.length ? navHistory[navHistory.length - 1] : 'home';
-            return { id: '__BACK__', label: prevTab === 'home' ? '返回首頁' : `返回 ${getTabLabel(prevTab)}` };
+          const rect = document.body.getBoundingClientRect();
+          const relX = sx - rect.left;
+          const EDGE_PX = 38;
+          const isLeftEdge = relX <= EDGE_PX;
+          const isRightEdge = relX >= rect.width - EDGE_PX;
+
+          // Edge swipe inward from left or right edge -> return directly to Home
+          if ((isLeftEdge && dir === -1) || (isRightEdge && dir === 1)) {
+            return { id: '__HOME__', label: '🏠 返回首頁' };
           }
+          if (isLeftEdge || isRightEdge) return null;
+
+          // Middle-screen swipe -> switch strictly between sub-tabs in the current group (e.g. 拍照記錄 <-> 缺失輸出)
           const flow = getGroupFlow();
+          if (flow.length < 2) return null;
           const idx = flow.findIndex(x => x.id === activeTab);
           if (idx < 0) return null;
-          return flow[idx + 1] || null;
+          return flow[idx + dir] || null;
         }
 
         function canStart(target, clientX, isMouse) {
@@ -6067,7 +6075,7 @@ ${xrefStart}
               if (target) {
                 pill.textContent = dx > 0 ? `← ${target.label}` : `${target.label} →`;
               } else {
-                pill.textContent = dx > 0 ? '已是第一頁' : '已是最後一頁';
+                pill.className = 'swipe-home-pill';
               }
             } else {
               pill.className = 'swipe-home-pill';
@@ -6087,7 +6095,8 @@ ${xrefStart}
           const dir = dx < 0 ? 1 : -1;
           const target = getNeighbor(dir);
           if (wasHoriz && target && dt <= 800 && Math.abs(dx) >= 65 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-            if (target.id === '__BACK__') {
+            if (target.id === '__HOME__' || target.id === '__BACK__') {
+              navHistory.length = 0;
               goBackPage();
               return;
             }
