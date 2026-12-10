@@ -35,7 +35,8 @@
       --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif; line-height: 1.5; }
+    html, html, body { overscroll-behavior: none; }
+    body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: "Inter", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif; line-height: 1.5; }
     button, input, select, textarea { font-family: inherit; }
 
     /* Sticky Top Header + Always-On Quick Capture Strip */
@@ -1581,25 +1582,19 @@ ${xrefStart}
         const mode = modeOverride || cfg.exportTarget || 'local';
         const p = curProj();
         const defs = Array.isArray(selectedDefects) ? selectedDefects : byProj(state.defects);
-        const pvs = Array.isArray(selectedDefects) ? [] : byProj(state.photoVoiceLogs);
-        if (!defs.length && !pvs.length) {
-          showToast('目前案件尚無缺失或拍照紀錄可匯出');
+        if (!defs.length) {
+          showToast('目前尚無缺失紀錄可匯出');
           return;
         }
-        showToast('正在產生含照片合成圖之匯出套件…');
+        showToast('正在產生含內嵌照片的 Excel 檔案…');
         const safeName = projDisplayLabel(p).replace(/[\/:*?"<>|]+/g, '_').replace(/\s+/g, '_');
-        const files = [];
-
         const expUser = getCurrentUserName();
-        const defHeader = ['缺失編號', '工種', '狀態', '嚴重程度', '位置', '負責廠商', '改善期限', '紀錄時間', '使用者', '缺失說明', '合成照片檔名'];
-        const defRows = [defHeader.map(csvCell).join(',')];
         const xlsxRows = [];
 
         for (let idx = 0; idx < defs.length; idx++) {
           const d = defs[idx];
           const stText = d.status === '已改善' ? '已改善' : '未改善';
           const descClean = typeof cleanDefectDesc === 'function' ? cleanDefectDesc(d.desc) : String(d.desc || '').trim();
-          let phName = '';
           let imgBytes = null;
           let imgW = 1080;
           let imgH = 810;
@@ -1608,12 +1603,7 @@ ${xrefStart}
             imgW = card.width || 1080;
             imgH = card.height || 810;
             imgBytes = dataUrlToUint8(card.dataUrl);
-            if (imgBytes) {
-              phName = `defects/${d.no || ('DEF-' + (idx + 1))}_${(d.trade || '未分類').replace(/[\/:*?"<>|]/g, '')}.png`;
-              files.push({ name: phName, bytes: imgBytes });
-            }
           } catch (e) {}
-          defRows.push([d.no, d.trade || '未分類', stText, d.severity, d.location, d.vendor, d.due, d.createdAt, expUser, descClean, phName].map(csvCell).join(','));
           xlsxRows.push({
             no: d.no || '',
             trade: d.trade || '未分類',
@@ -1630,47 +1620,24 @@ ${xrefStart}
             imgH
           });
         }
-        // True native .xlsx workbook with every white-footer photo embedded directly in Excel cells
+
+        // Single standalone native .xlsx file with all white-footer photos embedded directly in column K
         const xlsxBytes = buildDefectsXlsxBytes(xlsxRows);
-        files.push({ name: '缺失紀錄含照片.xlsx', bytes: xlsxBytes });
-        files.push({ name: '缺失紀錄彙整.csv', text: '\uFEFF' + defRows.join('\r\n') });
-
-        if (pvs.length) {
-          const pvHeader = ['序號', '紀錄時間', '工種', '標籤', '位置', '紀錄人', '紀錄內容', '照片檔名'];
-          const pvRows = [pvHeader.map(csvCell).join(',')];
-          pvs.forEach((r, idx) => {
-            let phName = '';
-            if (r.imgData) {
-              const bytes = dataUrlToUint8(r.imgData);
-              if (bytes) {
-                phName = `photos/${String(idx + 1).padStart(2, '0')}_${(r.createdAt || '').replace(/[: ]/g, '-')}.jpg`;
-                files.push({ name: phName, bytes });
-              }
-            }
-            pvRows.push([idx + 1, r.createdAt, r.trade || '', r.tag || '', r.location || '', expUser || r.by || '', r.text || '', phName].map(csvCell).join(','));
-          });
-          files.push({ name: '拍照語音紀錄彙整.csv', text: '\uFEFF' + pvRows.join('\r\n') });
-        }
-
-        const zipBlob = buildZipBlob(files);
-        const zipName = `${safeName}_缺失與照片_${todayDate()}.zip`;
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(zipBlob);
-        a.download = zipName;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        const xlsxBlob = new Blob([xlsxBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const xlsxName = `${safeName}_缺失紀錄含照片_${todayDate()}.xlsx`;
+        downloadBlob(xlsxBlob, xlsxName);
 
         if (mode === 'cloud') {
-          const driveUrl = cfg.driveUrl || 'https://drive.google.com/drive/my-drive';
+          const driveUrl = cfg.driveFolderUrl || cfg.driveUrl || 'https://drive.google.com/drive/my-drive';
           openModal(`
-            <div class="modal-head"><h3>☁ 已打包完成，請上傳至雲端硬碟</h3><button type="button" class="btn btn-sm" id="clExpClose">✕</button></div>
+            <div class="modal-head"><h3>☁ 已匯出 Excel，請上傳至雲端硬碟</h3><button type="button" class="btn btn-sm" id="clExpClose">✕</button></div>
             <div class="modal-body">
-              <p style="margin-top:0;">已下載 <strong>${esc(zipName)}</strong>（內含 CSV、Excel 含照片報表與 ${defs.length} 張白底合成圖）。</p>
+              <p style="margin-top:0;">已下載單一 Excel 檔案 <strong>${esc(xlsxName)}</strong>（共 ${defs.length} 筆缺失，照片已直接內嵌於表格內）。</p>
               <a class="btn btn-accent" href="${esc(driveUrl)}" target="_blank" rel="noopener">📂 開啟指定 Google 雲端硬碟資料夾</a>
             </div>`);
           document.getElementById('clExpClose').onclick = closeModal;
         } else {
-          showToast(`已下載 ${zipName}（含 CSV、Excel 含照片表與 ${defs.length} 張白底照片）`);
+          showToast(`已匯出 ${xlsxName}（共 ${defs.length} 筆，照片已內嵌）`);
         }
       }
 
@@ -1966,19 +1933,49 @@ ${xrefStart}
         }
         suppressHistoryPush = false;
         if (!fromPopstate && navHistory.length === 0) {
-          try { history.replaceState({ siteAppTab: activeTab }, ''); } catch (_) {}
+          try { history.pushState({ siteAppTab: activeTab }, ''); } catch (_) {}
         }
         return true;
       }
 
+      let guardArmedByGesture = false;
+      function armHistoryGuardFromGesture() {
+        if (guardArmedByGesture) return;
+        guardArmedByGesture = true;
+        try {
+          history.pushState({ siteAppGuard: 'lock', siteAppTab: activeTab || 'home' }, '');
+        } catch (_) {}
+      }
+      // Chrome skips pushState called before user interaction; arm on first real touch/click
+      document.addEventListener('pointerdown', armHistoryGuardFromGesture, { passive: true });
+      document.addEventListener('touchstart', armHistoryGuardFromGesture, { passive: true });
+      document.addEventListener('click', armHistoryGuardFromGesture, { passive: true });
+
+      try { history.replaceState({ siteAppGuard: 'base', siteAppTab: 'home' }, ''); } catch (_) {}
+
+      let lastStayToastAt = 0;
       window.addEventListener('popstate', () => {
         if (modalBackdrop && modalBackdrop.classList.contains('open')) {
           closeModal();
+          guardArmedByGesture = false;
           try { history.pushState({ siteAppTab: activeTab }, ''); } catch (_) {}
           return;
         }
         if (activeTab !== 'home') {
           goBackPage(true);
+          if (activeTab === 'home') {
+            guardArmedByGesture = false;
+            try { history.pushState({ siteAppGuard: 'lock', siteAppTab: 'home' }, ''); } catch (_) {}
+          }
+          return;
+        }
+        // Already on Home: re-arm guard on next gesture + push immediate sentinel
+        guardArmedByGesture = false;
+        try { history.pushState({ siteAppGuard: 'lock', siteAppTab: 'home' }, ''); } catch (_) {}
+        const now = Date.now();
+        if (now - lastStayToastAt > 2500) {
+          lastStayToastAt = now;
+          showToast('已固定於首頁（如需離開請直接關閉分頁）');
         }
       });
       const MENU_GROUPS = [
@@ -3075,7 +3072,7 @@ ${xrefStart}
             <div class="flex-row" style="gap:6px;">
               <button type="button" class="btn btn-sm" id="defExportImg" title="請先勾選照片後輸出圖片">🖼 輸出圖片${selCount ? ` (${selCount})` : ''}</button>
               <button type="button" class="btn btn-sm btn-blue" id="defExportPdf" title="請先勾選照片後輸出 PDF">📄 輸出PDF${selCount ? ` (${selCount})` : ''}</button>
-              <button type="button" class="btn btn-sm btn-primary" id="defExportZip" title="請先勾選照片後一鍵匯出">📦 一鍵匯出缺失${selCount ? ` (${selCount})` : ''}</button>
+              <button type="button" class="btn btn-sm btn-primary" id="defExportZip" title="請先勾選缺失後匯出含內嵌照片的單一 Excel">📊 匯出為EXCEL${selCount ? ` (${selCount})` : ''}</button>
             </div>
           </section>
 
@@ -5676,7 +5673,7 @@ ${xrefStart}
 
             <div class="flex-row" style="margin-bottom:10px;">
               <button type="button" class="btn btn-accent" id="bkRunBackup">💾 立即執行備份 (${cfg.backupTarget === 'cloud' ? '雲端硬碟' : '本機'})</button>
-              <button type="button" class="btn btn-primary" id="bkRunZip">📦 一鍵匯出缺失與照片 (${cfg.exportTarget === 'cloud' ? '雲端硬碟' : '本機ZIP'})</button>
+              <button type="button" class="btn btn-primary" id="bkRunZip">📊 匯出缺失為EXCEL (${cfg.exportTarget === 'cloud' ? '雲端硬碟' : '本機'})</button>
             </div>
             <div class="flex-row" style="margin-bottom:12px;">
               <button type="button" class="btn" id="bkImport">⬆ 從本機匯入 JSON 備份還原</button>
