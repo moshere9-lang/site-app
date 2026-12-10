@@ -1385,21 +1385,21 @@ ${xrefStart}
           .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
       }
       function buildDefectsXlsxBytes(rows) {
-        const headers = ['缺失編號', '工種', '狀態', '嚴重程度', '位置', '負責廠商', '改善期限', '紀錄時間', '使用者', '缺失說明', '缺失照片'];
-        const colWidths = [14, 12, 10, 10, 18, 16, 13, 18, 12, 34, 42];
-        const colLetters = ['A','B','C','D','E','F','G','H','I','J','K'];
+        const headers = ['缺失編號', '工種', '缺失照片', '狀態', '位置', '紀錄時間', '缺失說明', '改善期限'];
+        const colWidths = [14, 12, 42, 10, 18, 18, 34, 13];
+        const colLetters = ['A','B','C','D','E','F','G','H'];
         const mediaFiles = [];
         const drawingRels = [];
         const anchors = [];
 
         const colsXml = colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('');
-        let rowsXml = `<row r="1" ht="26" customHeight="1">${headers.map((h, ci) =>
+        let rowsXml = `<row r="1" ht="22" customHeight="1">${headers.map((h, ci) =>
           `<c r="${colLetters[ci]}1" t="inlineStr" s="1"><is><t>${xmlEsc(h)}</t></is></c>`).join('')}</row>`;
 
         rows.forEach((r, idx) => {
           const rowNum = idx + 2;
-          const vals = [r.no, r.trade, r.status, r.severity, r.location, r.vendor, r.due, r.createdAt, r.userName, r.desc, ''];
-          const rowHt = r.imgBytes ? 185 : 24;
+          const vals = [r.no, r.trade, '', r.status, r.location, r.createdAt, r.desc, r.due];
+          const rowHt = r.imgBytes ? 148 : 24;
           rowsXml += `<row r="${rowNum}" ht="${rowHt}" customHeight="1">${vals.map((v, ci) =>
             `<c r="${colLetters[ci]}${rowNum}" t="inlineStr" s="2"><is><t>${xmlEsc(v)}</t></is></c>`).join('')}</row>`;
 
@@ -1408,12 +1408,14 @@ ${xrefStart}
             mediaFiles.push({ name: `xl/media/image${imgIdx}.png`, bytes: r.imgBytes });
             drawingRels.push(`<Relationship Id="rId${imgIdx}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image${imgIdx}.png"/>`);
             const iw = Math.max(1, r.imgW || 1080);
-            const ih = Math.max(1, r.imgH || 810);
-            const scale = Math.min(280 / iw, 228 / ih);
+            const ih = Math.max(1, r.imgH || 920);
+            const scale = Math.min(225 / iw, 188 / ih);
             const cx = Math.round(iw * scale * 9525);
             const cy = Math.round(ih * scale * 9525);
+            const colOff = Math.max(28575, Math.round((2847975 - cx) / 2));
+            const rowOff = Math.max(19050, Math.round((1879600 - cy) / 2));
             const row0 = idx + 1;
-            anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>10</xdr:col><xdr:colOff>57150</xdr:colOff><xdr:row>${row0}</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${imgIdx + 1}" name="Photo ${imgIdx}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${imgIdx}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
+            anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:colOff>${colOff}</xdr:colOff><xdr:row>${row0}</xdr:row><xdr:rowOff>${rowOff}</xdr:rowOff></xdr:from><xdr:ext cx="${cx}" cy="${cy}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${imgIdx + 1}" name="Photo ${imgIdx}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${imgIdx}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
           }
         });
 
@@ -5038,9 +5040,9 @@ ${xrefStart}
 
       const WEATHER_OPTIONS = ['晴', '陰', '陰雨', '雨', '大雨'];
       const DEFAULT_STAFF_ROSTER = {
-        office: ['姚承毅', '鄭順隆', '王家進', '張以璇'],
-        mep: ['陳訓國'],
-        safety: ['葉若煥']
+        office: ['黃仁勳', '蘇姿丰', '梁見後', '阿特曼'],
+        mep: ['林百里'],
+        safety: ['杜奕瑾']
       };
       function ensureStaffRoster() {
         if (!state.laborStaffRoster || typeof state.laborStaffRoster !== 'object') {
@@ -5053,6 +5055,20 @@ ${xrefStart}
         ['office', 'mep', 'safety'].forEach(k => {
           if (!Array.isArray(state.laborStaffRoster[k])) state.laborStaffRoster[k] = [...DEFAULT_STAFF_ROSTER[k]];
         });
+        if (!state.staffRosterMigratedV2) {
+          const r = state.laborStaffRoster;
+          if (JSON.stringify(r.office) === JSON.stringify(['姚承毅', '鄭順隆', '王家進', '張以璇']) &&
+              JSON.stringify(r.mep) === JSON.stringify(['陳訓國']) &&
+              JSON.stringify(r.safety) === JSON.stringify(['葉若煥'])) {
+            state.laborStaffRoster = {
+              office: [...DEFAULT_STAFF_ROSTER.office],
+              mep: [...DEFAULT_STAFF_ROSTER.mep],
+              safety: [...DEFAULT_STAFF_ROSTER.safety]
+            };
+          }
+          state.staffRosterMigratedV2 = true;
+          saveState();
+        }
         return state.laborStaffRoster;
       }
       function getLaborDayMeta(dateStr) {
@@ -5284,13 +5300,13 @@ ${xrefStart}
             <div class="modal-body">
               <div class="hint" style="margin-bottom:8px;">多人請以頓號「、」或逗號分隔，儲存後即可於出工紀錄中點選當日出勤人員。</div>
               <label class="field"><span class="field-lbl">工務所</span>
-                <input class="input" id="stfOffice" value="${esc((r.office || []).join('、'))}" placeholder="例：姚承毅、鄭順隆、王家進、張以璇" />
+                <input class="input" id="stfOffice" value="${esc((r.office || []).join('、'))}" placeholder="例：黃仁勳、蘇姿丰、梁見後、阿特曼" />
               </label>
               <label class="field" style="margin-top:8px;"><span class="field-lbl">機電</span>
-                <input class="input" id="stfMep" value="${esc((r.mep || []).join('、'))}" placeholder="例：陳訓國" />
+                <input class="input" id="stfMep" value="${esc((r.mep || []).join('、'))}" placeholder="例：林百里" />
               </label>
               <label class="field" style="margin-top:8px;"><span class="field-lbl">職安</span>
-                <input class="input" id="stfSafety" value="${esc((r.safety || []).join('、'))}" placeholder="例：葉若煥" />
+                <input class="input" id="stfSafety" value="${esc((r.safety || []).join('、'))}" placeholder="例：杜奕瑾" />
               </label>
             </div>
             <div class="modal-foot">
