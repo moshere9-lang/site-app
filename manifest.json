@@ -1,0 +1,31 @@
+{
+  "name": "現場工程管理系統｜工地隨身作業平台",
+  "short_name": "現場工程管理",
+  "description": "工地隨身作業平台：拍照標註、語音轉缺失、快速圖面查詢、鋼筋表、合約規格書與每日出工數紀錄（支援離線使用）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#323539",
+  "theme_color": "#323539",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

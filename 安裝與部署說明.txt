@@ -1,0 +1,27 @@
+現場工程管理系統（PWA 離線安裝版）使用說明
+================================================
+
+【包含檔案】
+- index.html      ：系統主程式（已退回上一個版本並啟用 PWA 離線快取）
+- manifest.json   ：PWA 應用程式設定檔（獨立全螢幕啟動、深灰黑主題色）
+- sw.js           ：離線 Service Worker（初次開啟後即可於無網路工地離線開啟）
+- icon.svg / icon-192.png / icon-512.png ：手機桌面「工」字圖示
+
+【為什麼建議用 HTTPS 部署 PWA？】
+手機瀏覽器（Android Chrome／iOS Safari）只有在 HTTPS 網址下才會開放：
+1. 「安裝應用程式／加入主畫面」全螢幕 App 體驗
+2. 網頁麥克風權限（🎙 語音輸入 與 🔴 離線錄音 可正常授權使用）
+3. Service Worker 完整離線快取（工地無訊號照常開啟使用）
+
+【最快免費部署方式（約 1 分鐘）】
+方式 A — Netlify Drop（免寫程式，最簡單）：
+1. 解壓縮本 ZIP 檔，得到整個資料夾。
+2. 電腦打開 https://app.netlify.com/drop ，把整個資料夾拖曳進去即可獲得專屬 https:// 網址。
+
+方式 B — GitHub Pages / Cloudflare Pages：
+1. 將解壓縮後的全部檔案上傳至 GitHub Repo 或 Cloudflare Pages。
+2. 啟用 Pages 後即可獲得永久免費的 https:// 網址。
+
+【手機安裝步驟】
+- Android（Chrome）：開啟部署後的 https:// 網址 → 點右上角「⋮」→「安裝應用程式」（或「加到主畫面」）。
+- iPhone（Safari）：開啟部署後的 https:// 網址 → 點下方「分享」→「加入主畫面」。
