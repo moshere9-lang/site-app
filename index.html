@@ -885,6 +885,54 @@
     .gd-soil { fill: #d6b98c; }
     .gd-zone { fill: rgba(220, 38, 38, .08); stroke: #dc2626; stroke-width: 1.2; stroke-dasharray: 4 3; }
 
+  
+    /* === 風格包：2. 強光高反差 (sunlight) & 5. 清水模極簡 (concrete) === */
+    body[data-theme="sunlight"] {
+      --bg: #ffffff;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --ink: #09090b;
+      --muted: #27272a;
+      --border: #18181b;
+      --navy: #1f2937;
+      --navy-dark: #111827;
+      --accent: #ca8a04;
+      --accent-hover: #a16207;
+      --accent-soft: #fef08a;
+    }
+    body[data-theme="sunlight"] .card,
+    body[data-theme="sunlight"] .home-tile { border-width: 2px; box-shadow: none; }
+    body[data-theme="sunlight"] .home-tile-cam { background: #eab308; border-color: #111827; color: #111827; }
+    body[data-theme="sunlight"] .home-tile-cam .home-tile-title,
+    body[data-theme="sunlight"] .home-tile-cam .home-tile-sub,
+    body[data-theme="sunlight"] .home-tile-cam .home-tile-arrow { color: #111827; }
+    body[data-theme="sunlight"] .home-tile-cam .home-tile-ico { background: #111827; color: #ffffff; }
+
+    body[data-theme="concrete"] {
+      --bg: #f5f5f4;
+      --surface: #fafaf9;
+      --surface-alt: #f0efed;
+      --ink: #374151;
+      --muted: #6b7280;
+      --border: #d6d3d1;
+      --navy: #57534e;
+      --navy-dark: #4b5563;
+      --accent: #c2410c;
+      --accent-hover: #9a3412;
+      --accent-soft: #ffedd5;
+    }
+
+    .theme-pick-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+    .theme-pick-card {
+      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+      border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface-alt);
+      cursor: pointer; text-align: left; transition: all 0.14s; color: var(--ink);
+    }
+    .theme-pick-card:hover { border-color: var(--accent); }
+    .theme-pick-card.on { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+    .theme-swatch-pair { display: inline-flex; width: 28px; height: 28px; border-radius: 7px; overflow: hidden; border: 1.5px solid rgba(0,0,0,0.2); flex-shrink: 0; }
+    .theme-swatch-pair span { flex: 1; display: block; }
+
   </style>
   <link rel="manifest" href="./manifest.json" />
 </head>
@@ -1918,6 +1966,8 @@ ${xrefStart}
         return {
           currentProjectId: pid,
           startPage: 'home',
+          uiTheme: 'charcoal',
+          iconStyle: 'jp8bit',
           userName: '',
           customTrades: ALL_TRADES.filter(t => t && t !== '未分類'),
           projects: [
@@ -2095,6 +2145,161 @@ ${xrefStart}
         { id: 'labor', label: '👷 出工數紀錄' },
         { id: 'googleSites', label: '🌐 協作平台' },
       ];
+
+      const UI_THEME_PACKS = [
+        { id: 'charcoal', name: '1. 經典炭灰', sub: '沉穩炭灰＋琥珀橘（預設）', dark: '#323539', acc: '#d97706' },
+        { id: 'sunlight', name: '2. 強光高反差', sub: '純白粗框＋警戒黃（大太陽）', dark: '#111827', acc: '#eab308' },
+        { id: 'concrete', name: '5. 清水模極簡', sub: '暖灰水泥＋紅磚橘（長時間）', dark: '#4b5563', acc: '#c2410c' },
+      ];
+
+      function applyUiTheme() {
+        const tId = (UI_THEME_PACKS.some(x => x.id === state.uiTheme)) ? state.uiTheme : 'charcoal';
+        state.uiTheme = tId;
+        if (!state.iconStyle) state.iconStyle = 'jp8bit';
+        if (tId === 'charcoal') delete document.body.dataset.theme;
+        else document.body.dataset.theme = tId;
+        const pack = UI_THEME_PACKS.find(x => x.id === tId) || UI_THEME_PACKS[0];
+        const metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) metaTheme.setAttribute('content', pack.dark);
+      }
+
+      const JP8BIT_SPRITES = {
+        camera: [
+          '................',
+          '.....######.....',
+          '....#......#....',
+          '..##........##..',
+          '.#..A.........#.',
+          '.#....####....#.',
+          '.#...#....#...#.',
+          '.#...#.AA.#...#.',
+          '.#...#.AA.#...#.',
+          '.#...#....#...#.',
+          '.#....####....#.',
+          '.#............#.',
+          '..############..',
+          '................',
+          '................',
+          '................'
+        ],
+        photoVoice: [
+          '.......##.......',
+          '......#..#......',
+          '.....#....#.....',
+          '....#......#....',
+          '...#...AA...#...',
+          '...#...AA...#...',
+          '..#....AA....#..',
+          '..#....AA....#..',
+          '.#.....AA.....#.',
+          '.#............#.',
+          '.#.....AA.....#.',
+          '.#............#.',
+          '.##############.',
+          '................',
+          '................',
+          '................'
+        ],
+        selfCheck: [
+          '.....######.....',
+          '....#..AA..#....',
+          '..##........##..',
+          '.#............#.',
+          '.#.........A..#.',
+          '.#........A...#.',
+          '.#...A...A....#.',
+          '.#....A.A.....#.',
+          '.#.....A......#.',
+          '.#............#.',
+          '.#..########..#.',
+          '.#............#.',
+          '..############..',
+          '................',
+          '................',
+          '................'
+        ],
+        drawings: [
+          '...........###..',
+          '..........#..A#.',
+          '.........#..A#..',
+          '..#####.#..A#...',
+          '..#....#..A#....',
+          '..#...#..A#.....',
+          '..#..#..A#......',
+          '..#.#..A#.......',
+          '..##..A#........',
+          '...#.A#.........',
+          '..#.A#..........',
+          '.#.A#...........',
+          '.###............',
+          '..############..',
+          '................',
+          '................'
+        ],
+        contracts: [
+          '..########......',
+          '..#.......#.....',
+          '..#.......#A....',
+          '..#.......#AA...',
+          '..#.......####..',
+          '..#..######..#..',
+          '..#..........#..',
+          '..#..######..#..',
+          '..#..........#..',
+          '..#..AAAA....#..',
+          '..#..........#..',
+          '..#..######..#..',
+          '..############..',
+          '................',
+          '................',
+          '................'
+        ],
+        labor: [
+          '................',
+          '......####......',
+          '....##.AA.##....',
+          '...#...AA...#...',
+          '..#....AA....#..',
+          '..#..........#..',
+          '.#............#.',
+          '.##############.',
+          '..#..........#..',
+          '..############..',
+          '................',
+          '....########....',
+          '...#........#...',
+          '..#..........#..',
+          '................',
+          '................'
+        ]
+      };
+
+      function getHomeTileIconHtml(tile, size = 34) {
+        if (state.iconStyle === 'emoji') return tile.icon;
+        const grid = JP8BIT_SPRITES[tile.id] || JP8BIT_SPRITES.camera;
+        const ink = '#ffffff';
+        const acc = '#fde68a';
+        const frame = 'rgba(255,255,255,0.42)';
+        let rects = '';
+        for (let y = 0; y < grid.length; y++) {
+          const row = grid[y];
+          for (let x = 0; x < row.length; x++) {
+            const ch = row[x];
+            if (ch === '.') continue;
+            rects += `<rect x="${x + 6}" y="${y + 6}" width="1" height="1" fill="${ch === 'A' ? acc : ink}"/>`;
+          }
+        }
+        return `<svg viewBox="0 0 28 28" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">
+          <path d="M3 1h22M3 27h22M1 3v22M27 3v22" stroke="${frame}" stroke-width="0.9" fill="none"/>
+          <rect x="2" y="2" width="1" height="1" fill="${frame}"/>
+          <rect x="25" y="2" width="1" height="1" fill="${frame}"/>
+          <rect x="2" y="25" width="1" height="1" fill="${frame}"/>
+          <rect x="25" y="25" width="1" height="1" fill="${frame}"/>
+          <rect x="23" y="4" width="1.4" height="1.4" fill="${acc}"/>
+          ${rects}
+        </svg>`;
+      }
+
       const HOME_TILE_DEFS = [
         { id: 'camera', isCamera: true, icon: '📷', title: '拍照語音', sub: '立即拍照標註 · 語音紀錄與轉缺失' },
         { id: 'photoVoice', tab: 'photoVoice', icon: '📷', title: '紀錄與缺失', sub: '拍照記錄 · 缺失輸出' },
@@ -2332,7 +2537,7 @@ ${xrefStart}
           <div class="home-stack" id="homeStack">
             ${orderedTiles.map(t => t.isCamera ? `
               <button type="button" class="home-tile home-tile-cam" id="homeCamBtn" data-home-cam="1">
-                <div class="home-tile-ico">${t.icon}</div>
+                <div class="home-tile-ico">${getHomeTileIconHtml(t, 34)}</div>
                 <div class="home-tile-body">
                   <div class="home-tile-title">${t.title}</div>
                   <div class="home-tile-sub">${t.sub}</div>
@@ -2341,7 +2546,7 @@ ${xrefStart}
               </button>
             ` : `
               <button type="button" class="home-tile" data-enter-tab="${t.tab}">
-                <div class="home-tile-ico">${t.icon}</div>
+                <div class="home-tile-ico">${getHomeTileIconHtml(t, 34)}</div>
                 <div class="home-tile-body">
                   <div class="home-tile-title">${t.title}</div>
                   <div class="home-tile-sub">${t.sub}</div>
@@ -2363,6 +2568,7 @@ ${xrefStart}
       }
 
       function renderApp() {
+        applyUiTheme();
         renderNav();
         const main = document.getElementById('appMain');
         if (activeTab === 'home') renderHome(main);
@@ -2520,6 +2726,45 @@ ${xrefStart}
               ${state.projects.length > 1 ? `<button type="button" class="btn btn-danger" id="psDelBtn">🗑 刪除此案件</button>` : ''}
             </div>
           </section>
+
+          <section class="card">
+            <div class="sec-head">
+              <div>
+                <h2>🎨 介面風格包與圖示樣式</h2>
+                <div class="hint">切換後立即套用至全系統，設定會自動儲存</div>
+              </div>
+            </div>
+            <span class="field-lbl">選擇風格包</span>
+            <div class="theme-pick-grid" id="psThemeGrid">
+              ${UI_THEME_PACKS.map(pk => `
+                <button type="button" class="theme-pick-card${(state.uiTheme || 'charcoal') === pk.id ? ' on' : ''}" data-ps-theme="${pk.id}">
+                  <span class="theme-swatch-pair"><span style="background:${pk.dark};"></span><span style="background:${pk.acc};"></span></span>
+                  <div>
+                    <div style="font-weight:800;font-size:0.86rem;">${pk.name}</div>
+                    <div style="font-size:0.72rem;color:var(--muted);">${pk.sub}</div>
+                  </div>
+                </button>`).join('')}
+            </div>
+            <span class="field-lbl" style="margin-top:12px;">首頁圖示風格</span>
+            <div class="theme-pick-grid" id="psIconGrid">
+              <button type="button" class="theme-pick-card${(state.iconStyle || 'jp8bit') === 'jp8bit' ? ' on' : ''}" data-ps-icon="jp8bit">
+                <span style="width:28px;height:28px;border-radius:7px;background:var(--navy-dark);display:grid;place-items:center;flex-shrink:0;">
+                  ${(() => { const prev = state.iconStyle; state.iconStyle = 'jp8bit'; const s = getHomeTileIconHtml(HOME_TILE_DEFS[0], 22); state.iconStyle = prev; return s; })()}
+                </span>
+                <div>
+                  <div style="font-weight:800;font-size:0.86rem;">日系極細線 × 8-BIT</div>
+                  <div style="font-size:0.72rem;color:var(--muted);">1px 像素輪廓＋留白細框</div>
+                </div>
+              </button>
+              <button type="button" class="theme-pick-card${state.iconStyle === 'emoji' ? ' on' : ''}" data-ps-icon="emoji">
+                <span style="width:28px;height:28px;border-radius:7px;background:var(--navy-dark);color:#fff;display:grid;place-items:center;font-size:1rem;flex-shrink:0;">📷</span>
+                <div>
+                  <div style="font-weight:800;font-size:0.86rem;">經典彩色圖示</div>
+                  <div style="font-size:0.72rem;color:var(--muted);">原始系統彩色符號</div>
+                </div>
+              </button>
+            </div>
+          </section>
           <section class="card">
             <div class="sec-head" style="align-items:center;">
               <div><h2>🔧 自訂工種下拉選單</h2></div>
@@ -2546,6 +2791,23 @@ ${xrefStart}
           renderDock();
         };
         document.getElementById('psOpenHomeOrderBtn').onclick = () => openHomeOrderModal();
+        document.getElementById('psThemeGrid').onclick = async e => {
+          const b = e.target.closest('[data-ps-theme]');
+          if (!b) return;
+          state.uiTheme = b.dataset.psTheme;
+          applyUiTheme();
+          await saveState();
+          renderProjectSettings(main);
+          showToast('已套用風格包：' + (UI_THEME_PACKS.find(x => x.id === state.uiTheme) || {}).name);
+        };
+        document.getElementById('psIconGrid').onclick = async e => {
+          const b = e.target.closest('[data-ps-icon]');
+          if (!b) return;
+          state.iconStyle = b.dataset.psIcon;
+          await saveState();
+          renderProjectSettings(main);
+          showToast(state.iconStyle === 'jp8bit' ? '已切換為「日系極細線 × 8-BIT」圖示' : '已切換為經典彩色圖示');
+        };
 
         document.getElementById('psSaveBtn').onclick = async () => {
           const code = document.getElementById('psCode').value.trim();

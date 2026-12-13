@@ -1,4 +1,4 @@
-const CACHE_NAME = 'site-eng-pwa-v20261210-8';
+const CACHE_NAME = 'site-eng-pwa-ver1.0.0';
 const PRECACHE_URLS = [
   './',
   './index.html',
